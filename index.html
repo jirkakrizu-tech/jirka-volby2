@@ -1,0 +1,62 @@
+<!doctype html>
+
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jirka Volby — aktuální výsledky PS 2025</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  body{font-family:system-ui,Segoe UI,Arial,sans-serif;margin:20px;text-align:center}
+  h1{margin-bottom:20px}
+  canvas{max-width:900px;margin:0 auto;}
+  button{padding:8px 12px;margin-bottom:10px}
+  #status{margin-top:10px;color:#333}
+</style>
+</head>
+<body>
+<h1>Jirka Volby — aktuální výsledky PS 2025</h1>
+<button id="loadBtn">Načíst výsledky</button>
+<div id="status">Stav: čekám na akci uživatele.</div>
+<canvas id="chart" height="400"></canvas><script>
+const URL_JSON = 'https://api.allorigins.win/raw?url=' + encodeURIComponent('https://www.volby.cz/appdata/ps2025/odata/vysledky.json');
+const statusEl = document.getElementById('status');
+const ctx = document.getElementById('chart').getContext('2d');
+let chart;
+
+document.getElementById('loadBtn').addEventListener('click', async () => {
+  statusEl.textContent = 'Načítám data...';
+  try {
+    const res = await fetch(URL_JSON);
+    const data = await res.json();
+    const parties = [];
+    function walk(obj){
+      if(!obj || typeof obj!=='object') return;
+      if(Array.isArray(obj)) obj.forEach(walk);
+      else{
+        if(obj.NAZ_STR && (obj.PROC || obj.HLASY)){
+          const name=obj.NAZ_STR;
+          const value=obj.PROC ? Number(obj.PROC.replace(',','.')) : Number(obj.HLASY);
+          parties.push({name,value});
+        } else for(let k in obj) walk(obj[k]);
+      }
+    }
+    walk(data);
+    parties.sort((a,b)=>b.value-a.value);
+
+    const labels = parties.map(p=>p.name);
+    const values = parties.map(p=>p.value);
+    if(chart) chart.destroy();
+    chart = new Chart(ctx, {
+      type:'bar',
+      data:{labels,datasets:[{label:'Procenta / hlasy',data:values,backgroundColor:'#3498db'}]},
+      options:{scales:{y:{beginAtZero:true}},plugins:{legend:{display:false}}}
+    });
+    statusEl.textContent='Data načtena ✅';
+  } catch(e){
+    console.error(e);
+    statusEl.textContent='Chyba při načítání dat';
+  }
+});
+</script></body>
+</html>
